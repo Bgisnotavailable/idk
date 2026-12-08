@@ -1,0 +1,9 @@
+# Install only later, in a fresh Linux/Colab NVIDIA GPU environment.
+# These bounds target the Unsloth/Transformers 2025 API used by the scripts.
+-r requirements-common.txt
+torch>=2.5,<2.10
+unsloth>=2025.9,<2026
+peft>=0.17,<0.19
+accelerate>=1.5,<2
+bitsandbytes>=0.46,<0.49
+datasets>=3.6,<4.4

@@ -1,0 +1,77 @@
+Pixel-art dataset preparation
+
+Inputs: datasets/ (the four datasets already downloaded locally)
+Raw exports: extracted_folder/<original dataset name>/
+Prepared images and training data: prepared_folder/
+
+Run from D:\PixelLora using the existing Python environment:
+
+Requires Python 3.14+, NumPy, Pillow, PyArrow, and Node.js.
+
+  python tools/extract_datasets.py
+  python tools/prepare_dataset.py
+  node tools/verify_dataset.mjs
+
+The extraction command preserves source files. Existing identical exports can
+be resumed; different existing PNGs are never overwritten. Preparation refuses
+an output directory that already has a completed preparation_summary.json.
+Use --output <another workspace directory> to prepare a separate variant.
+
+Extraction
+
+- GraphicsGale GaleX200 files: composite visible layers, export every frame.
+  Existing PNG artwork is retained separately from the rendered GAL artwork.
+- game-character-sprites-golden: copy embedded PNG bytes from both Parquet splits.
+- lpc-4view: unpack all training images, preserve both caption CSV files.
+- pixel-art-16x16-1.4m: reconstruct native RGBA PNGs from tokens.npy and palette.npy.
+  Palette index zero is transparent. Preserve captions, subjects, and split.npy.
+- Each dataset has metadata.jsonl linking image paths and original descriptions.
+  Documentation images stay in assets/ and are excluded from the training index.
+
+Cleaning and framing
+
+- Keep every pixel-art style and subject category, as requested.
+- A plain background is removed only if all four corners match an opaque color
+  and at least 95 percent of the border has that same exact color. Only pixels
+  connected to the border are removed; enclosed sprite colors are preserved.
+- Crop transparent margins and center the visible content in a power-of-two
+  square with at least one transparent padding pixel. Never scale or interpolate.
+- Canonicalize invisible RGB bytes to zero and remove exact duplicates globally,
+  including duplicates across train and validation. No fuzzy duplicate removal.
+- duplicates.jsonl retains original metadata and captions for duplicate records.
+- rejected.jsonl records empty or invalid inputs. Raw exports remain intact.
+- GAL assets have no supplied descriptions. Their training labels use filenames,
+  explicitly marked with caption_source="filename"; no visual details are invented.
+
+JavaScript pixel matrix
+
+Each assistant response is a complete JavaScript program containing an RGBA
+palette, a two-dimensional matrix of palette indices, createSprite(), and
+drawSprite(ctx, x, y). createSprite() returns ImageData; drawSprite() writes it
+to a Canvas 2D context. There are no embedded PNGs or base64 images in this code.
+
+prepared_folder/jsonl/ contains train and validation JSONL shards of up to
+10,000 records. Each record has user/assistant messages, a prepared image path,
+source image identity, license label, framing transform, and an RGBA checksum.
+Original captions are preserved in the user messages without paraphrasing.
+
+Verification
+
+Preparation checks native-pixel preservation and lossless palette/matrix
+reconstruction for every image. verify_dataset.mjs executes every generated
+program, independently decodes its prepared PNG, and compares every RGBA byte.
+Verification summaries are saved in prepared_folder/verification.json and
+prepared_folder/preparation_summary.json.
+
+To verify finished shards while preparation is still running, use a second
+terminal. This resumes verified shards and performs the full check at the end:
+
+  python tools/run_verification.py
+
+An additional optional check exercises background/framing cases and actual
+Chromium Canvas rendering for a sample from each source format:
+
+  python tools/check_pipeline.py --browser
+
+That optional check uses a temporary browser profile under artifacts/browser_check
+and requires permission to run browser child processes in the local environment.
